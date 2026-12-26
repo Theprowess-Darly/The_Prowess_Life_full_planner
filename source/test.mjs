@@ -1,0 +1,60 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch({
+  executablePath: process.env.CHROMIUM,
+  args: ["--no-sandbox"],
+});
+const p = await b.newPage({ viewport: { width: 1360, height: 940 } });
+p.setDefaultTimeout(2500);
+p.on("pageerror", console.error);
+await p.goto("http://127.0.0.1:4173");
+const click = (s) => p.getByText(s, { exact: true }).first().click();
+await p.waitForSelector("nav");
+await p.screenshot({ path: "/tmp/d.png" });
+await p.setViewportSize({ width: 375, height: 810 });
+await p.screenshot({ path: "/tmp/m.png" });
+for (let i = 0; i < 6; i++) {
+  await p.locator("nav button").nth(i).click();
+  console.log(i, await p.evaluate(() => document.body.scrollWidth));
+}
+await click("Agenda");
+await click("Ajouter");
+await click("Tâche");
+await p.locator("form input").first().fill("Test");
+await click("Enregistrer");
+await click("Test");
+await p.locator("form input").first().fill("Test 2");
+await click("Enregistrer");
+await p.reload();
+await click("Agenda");
+await click("Test 2");
+await click("▶ Focus · 5 min");
+await p.waitForTimeout(1300);
+await p.reload();
+await p.waitForSelector(".bar");
+console.log(await p.locator(".bar").innerText());
+await click("FR");
+await click("Finance" + "s");
+console.log(await p.locator("section").innerText());
+await click("Business");
+assert.match(await p.locator("section").innerText(), /75,000/);
+await p.locator(".bar button").nth(1).click();
+await p.locator(".bar button").nth(2).click();
+const downloaded = p.waitForEvent("download");
+await click("Export JSON");
+const file = await (await downloaded).path();
+await p.locator("section input").first().fill("Katia");
+p.on("dialog", (d) => d.accept());
+await p.locator("[type=file]").setInputFiles(file);
+await p.waitForSelector(".welcome");
+assert.doesNotMatch(await p.locator(".welcome").innerText(), /Katia/);
+await p.reload();
+await p.waitForSelector(".dark");
+await click("Difficult day");
+await click("Normal day");
+await click("Review");
+await p.locator("textarea").first().fill("Finished");
+await p.reload();
+await click("Review");
+assert.equal(await p.locator("textarea").first().inputValue(), "Finished");
+await b.close();
